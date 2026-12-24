@@ -1,0 +1,142 @@
+{
+ "run_id": "0008",
+ "kind": "bird",
+ "parent": {
+  "label": "bird",
+  "confidence": 0.785
+ },
+ "detect": {
+  "count": 1,
+  "best_confidence": 0.9531
+ },
+ "mask": {
+  "pixels_kept": 21.9
+ },
+ "threshold_source": {
+  "a": "default",
+  "b": "default"
+ },
+ "branch_a": {
+  "title": "Branch A \u00b7 crop only",
+  "name": "American_Crow",
+  "cosine": 0.9342,
+  "score_kind": "softmax",
+  "scorer": "finetuned",
+  "threshold": 0.55,
+  "passed": true,
+  "runner_up": "Common_Raven",
+  "runner_up_cosine": 0.0098,
+  "image": "/runs/run-0008/05-embed-crop.png",
+  "note": "finetuned \u00b7 runner-up Common_Raven at 0.010"
+ },
+ "branch_b": {
+  "title": "Branch B \u00b7 segmented",
+  "name": "Fish_Crow",
+  "cosine": 0.9441,
+  "threshold": 0.55,
+  "passed": true,
+  "runner_up": "Common_Raven",
+  "runner_up_cosine": 0.9288,
+  "image": "/runs/run-0008/04-mask.png",
+  "note": "runner-up Common_Raven at 0.929"
+ },
+ "verdict": {
+  "label": "disagree",
+  "delta": 0.0099,
+  "note": "The two branches named different species. Flag for review."
+ },
+ "total_ms": 518,
+ "stages": [
+  {
+   "key": "input",
+   "name": "Input",
+   "detail": "500\u00d7354 \u00b7 RGB",
+   "ms": 18,
+   "image": "/runs/run-0008/01-input.png",
+   "caption": "input",
+   "sub": "original upload \u00b7 decoded once, EXIF stripped",
+   "metrics": [
+    "Pillow decode",
+    "sRGB \u00b7 8-bit"
+   ]
+  },
+  {
+   "key": "parent",
+   "name": "Parent class",
+   "detail": "EfficientNet-B0 \u00b7 bird 0.785",
+   "ms": 41,
+   "image": "/runs/run-0008/02-parent.png",
+   "caption": "bird",
+   "sub": "parent classifier \u00b7 confidence 0.785",
+   "metrics": [
+    "EfficientNet-B0 \u00b7 224 px",
+    "41 ms"
+   ]
+  },
+  {
+   "key": "detect",
+   "name": "Detect",
+   "detail": "YOLOv8s \u00b7 1 box(es) \u00b7 best 0.95",
+   "ms": 215,
+   "image": "/runs/run-0008/03-detect.png",
+   "caption": "1 box(es)",
+   "sub": "best confidence 0.95 \u00b7 10% padding around the top box",
+   "metrics": [
+    "YOLOv8s \u00b7 imgsz 640",
+    "215 ms"
+   ]
+  },
+  {
+   "key": "mask",
+   "name": "Mask",
+   "detail": "U-Net \u00b7 21.9% pixels kept",
+   "ms": 73,
+   "image": "/runs/run-0008/04-mask.png",
+   "caption": "bird on #000",
+   "sub": "alpha matte applied to the crop \u00b7 21.9% of pixels kept",
+   "metrics": [
+    "U-Net \u00b7 resnet34 \u00b7 512 px",
+    "mIoU 0.899 \u00b7 animal mask 0.878"
+   ]
+  },
+  {
+   "key": "embed",
+   "name": "Embed",
+   "detail": "ResNet-50 + head \u00b7 256-d, L2 normalised",
+   "ms": 98,
+   "image": "/runs/run-0008/05-embed-crop.png",
+   "caption": "256-d embedding",
+   "sub": "detector crop in, unit-length vector out \u00b7 same head for both branches",
+   "metrics": [
+    "ResNet-50 \u00b7 branch A input",
+    "98 ms"
+   ]
+  },
+  {
+   "key": "knn",
+   "name": "Fine-tuned classifier",
+   "detail": "195 classes \u00b7 fine-tuned \u00b7 American_Crow 0.934",
+   "ms": 62,
+   "image": "/runs/run-0008/06-knn.png",
+   "caption": "American_Crow",
+   "sub": "backbone + linear classifier \u00b7 softmax 0.934",
+   "metrics": [
+    "runner-up Common_Raven",
+    "0.010"
+   ]
+  },
+  {
+   "key": "threshold",
+   "name": "Threshold",
+   "detail": "0.55 \u00b7 pass",
+   "ms": 7,
+   "image": "/runs/run-0008/07-threshold.png",
+   "caption": "above threshold",
+   "sub": "confidence 0.934 vs threshold 0.55 \u00b7 source default + finetuned",
+   "metrics": [
+    "threshold from default + finetuned",
+    "7 ms"
+   ]
+  }
+ ]
+}

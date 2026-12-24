@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feathersight — bird identification from a single photo</title>
+<meta name="description" content="Feathersight is a computer vision coursework project that identifies birds from one photo: a detector crops the bird, a U-Net segments it, and a 195-class classifier names the species.">
+<meta name="theme-color" content="#0a0c11">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0c11'/%3E%3Ccircle cx='16' cy='16' r='7.5' fill='none' stroke='%232ee6d6' stroke-width='2'/%3E%3Cpath d='M16 4.5v6M16 21.5v6M4.5 16h6M21.5 16h6' stroke='%232ee6d6' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/fonts/instrument-serif-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+<script>
+  // theme before first paint, no flash
+  (function () {
+    var t = "dark";
+    try { t = localStorage.getItem("feathersight-theme") || "dark"; } catch (e) {}
+    if (t !== "light" && t !== "dark") t = "dark";
+    document.documentElement.setAttribute("data-theme", t);
+    document.documentElement.style.colorScheme = t;
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute("content", t === "light" ? "#f4f2ee" : "#0a0c11");
+  })();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#demo">Skip to the demo</a>
+
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="Feathersight, back to top">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+          <circle cx="16" cy="16" r="7.4" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M16 3.4v6.2M16 22.4v6.2M3.4 16h6.2M22.4 16h6.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="16" cy="16" r="2.1" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="brand-text">Feathersight</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#demo">Demo</a>
+      <a href="#results">Results</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#architecture">Architecture</a>
+    </nav>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to light theme">
+      <span class="theme-icon" aria-hidden="true">
+        <svg class="i-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>
+        </svg>
+        <svg class="i-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4.2"/>
+          <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/>
+        </svg>
+      </span>
+      <span class="theme-label">dark</span>
+    </button>
+  </div>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+</header>
+
+<main id="top">
+
+  <!-- ============================ HERO ============================ -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-grid" aria-hidden="true"></div>
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow hero-anim" style="--d:0ms">
+          <span class="dot" aria-hidden="true"></span>
+          FCIS Ain Shams · Computer Vision · 2026
+        </p>
+        <h1 class="hero-title hero-anim" id="hero-title" style="--d:70ms">Feathersight</h1>
+        <p class="hero-lede hero-anim" style="--d:150ms">
+          One photograph, three branches. A detector finds the bird, a segmenter lifts it out of its
+          background, and a 195-species classifier names it, frame by frame.
+        </p>
+
+        <div class="hero-stat hero-anim" style="--d:230ms">
+          <div class="hero-stat-main">
+            <span class="hero-delta">+<span data-count="20.27" data-dec="2">20.27</span></span>
+            <span class="hero-delta-unit">points</span>
+          </div>
+          <div class="hero-stat-side">
+            <p class="hero-stat-line">
+              more top-1 accuracy on the deployed 195-species classifier: 67.15% on frozen
+              features, <span class="accent-text">87.42%</span> after fine-tuning.
+            </p>
+            <p class="hero-stat-meta">2,289 val images · macro F1 0.6701 → 0.8744</p>
+          </div>
+        </div>
+
+        <div class="hero-actions hero-anim" style="--d:310ms">
+          <a class="btn btn-primary" href="#demo">
+            Run a photo
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="#results">See every result</a>
+        </div>
+
+        <ul class="hero-facts hero-anim" style="--d:390ms">
+          <li><b>195</b> bird species</li>
+          <li><b>7</b> cached frames per run</li>
+          <li><b>3</b> models, one pass</li>
+        </ul>
+      </div>
+
+      <div class="hero-art hero-anim" style="--d:220ms" aria-hidden="true">
+        <svg class="aperture" viewBox="0 0 440 440" fill="none">
+          <defs>
+            <radialGradient id="aglow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.18"/>
+              <stop offset="70%" stop-color="var(--accent)" stop-opacity="0.02"/>
+              <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="ascan" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--accent)" stop-opacity="0"/>
+              <stop offset="50%" stop-color="var(--accent)" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <circle cx="220" cy="220" r="200" fill="url(#aglow)"/>
+          <g class="ring ring-outer" stroke="var(--accent)" stroke-opacity="0.32">
+            <circle cx="220" cy="220" r="196" stroke-dasharray="2 9"/>
+          </g>
+          <g class="ring ring-mid" stroke="var(--ink-3)" stroke-opacity="0.5">
+            <circle cx="220" cy="220" r="150" stroke-dasharray="1 14"/>
+          </g>
+          <circle cx="220" cy="220" r="150" stroke="var(--line-strong)"/>
+          <circle cx="220" cy="220" r="104" stroke="var(--line-strong)"/>
+          <circle cx="220" cy="220" r="58" stroke="var(--line-strong)"/>
+          <path d="M220 70v40M220 330v40M70 220h40M330 220h40" stroke="var(--ink-3)" stroke-opacity="0.55" stroke-linecap="round"/>
+          <path d="M220 116a104 104 0 0 1 90 52" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          <path d="M220 168a58 58 0 0 1 50 29" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-opacity="0.65"/>
+          <path d="M220 272a58 58 0 0 1-50-29" stroke="var(--accent-2)" stroke-width="2" stroke-linecap="round" stroke-opacity="0.8"/>
+          <g class="scan">
+            <rect x="30" y="217" width="380" height="2" fill="url(#ascan)"/>
+          </g>
+          <g class="hero-nodes">
+            <circle cx="220" cy="116" r="4" fill="var(--accent)"/>
+            <circle cx="310" cy="168" r="4" fill="var(--accent)"/>
+            <circle cx="170" cy="272" r="4" fill="var(--accent-2)"/>
+            <circle cx="220" cy="324" r="4" fill="var(--accent-3)"/>
+          </g>
+          <text x="220" y="226" text-anchor="middle" class="art-label">3 branches</text>
+          <text x="220" y="246" text-anchor="middle" class="art-label dim">1 pass</text>
+        </svg>
+      </div>
+    </div>
+    <div class="hero-fade" aria-hidden="true"></div>
+  </section>
+
+  <!-- ============================ DEMO ============================ -->
+  <section class="section" id="demo" aria-labelledby="demo-title">
+    <div class="wrap">
+      <header class="section-head reveal">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Live demo</p>
+        <h2 class="section-title" id="demo-title">Upload a photo, watch the pipeline think.</h2>
+        <p class="section-lede">
+          One request runs all three branches. Every stage is written to disk as a cached frame, so
+          you can step back through the run instead of trusting a black box.
+        </p>
+      </header>
+
+      <p class="notice" id="engine-notice" hidden>
+        <span class="notice-dot" aria-hidden="true"></span>
+        <span id="engine-text">The pipeline is not loaded.</span>
+      </p>
+
+      <div class="demo-grid reveal">
+        <div class="card viewer" id="viewer">
+          <div class="viewer-bar">
+            <button class="btn btn-ghost btn-sm" id="choose" type="button">Choose image</button>
+            <button class="btn btn-primary btn-sm" id="run" type="button" disabled>Run</button>
+            <span class="fname" id="fname">no image yet</span>
+            <span class="pill" id="run-pill" hidden>run</span>
+          </div>
+
+          <div class="frame" id="frame">
+            <img id="viewer-img" alt="" hidden>
+            <div class="dropzone" id="dropzone">
+              <svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M24 33V13M17 20l7-7 7 7"/>
+                <path d="M9 30v5a4 4 0 0 0 4 4h22a4 4 0 0 0 4-4v-5"/>
+              </svg>
+              <p class="drop-title">Drop a photo here</p>
+              <p class="drop-sub">or click to choose · JPG or PNG · one image per run</p>
+            </div>
+            <div class="frame-meta">
+              <div class="frame-caption">
+                <span id="caption">ready</span>
+                <span class="frame-sub" id="sub">a single upload runs the whole pipeline once</span>
+              </div>
+              <div class="frame-metrics">
+                <span id="m1"></span>
+                <span id="m2"></span>
+              </div>
+            </div>
+            <div class="frame-progress" id="progress" hidden><span></span></div>
+          </div>
+
+          <div class="timeline" id="timeline">
+            <button class="play" id="play" type="button" aria-label="Play the stages" disabled>
+              <svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg>
+            </button>
+            <div class="track" id="track" role="group" aria-label="Stage timeline">
+              <div class="track-line"><span class="track-fill" id="track-fill"></span></div>
+              <div class="dots" id="dots"></div>
+              <div class="handle" id="handle" role="slider" tabindex="0" aria-label="Pipeline stage"
+                   aria-valuemin="1" aria-valuemax="7" aria-valuenow="1" aria-valuetext="stage 1"></div>
+            </div>
+            <div class="clock"><span id="clock-now">0.00</span><span class="clock-sep">/</span><span id="clock-total">0.00</span> s</div>
+          </div>
+          <p class="status" id="status" aria-live="polite"></p>
+        </div>
+
+        <aside class="card rail" aria-label="Pipeline stages">
+          <div class="rail-head">
+            <h3>Seven cached frames</h3>
+            <span class="pill pill-quiet" id="stage-pill">stage 1 of 7</span>
+          </div>
+          <ol class="stage-list" id="stage-list">
+            <li class="stage-row is-placeholder"><span class="stage-num">01</span><span><span class="stage-name">Input</span><div class="stage-detail">upload decoded to RGB</div></span><span class="stage-ms">—</span></li>
+            <li class="stage-row is-placeholder"><span class="stage-num">02</span><span><span class="stage-name">Parent class</span><div class="stage-detail">bird, cat or dog</div></span><span class="stage-ms">—</span></li>
+            <li class="stage-row is-placeholder"><span class="stage-num">03</span><span><span class="stage-name">Detect</span><div class="stage-detail">YOLOv8s sets the crop</div></span><span class="stage-ms">—</span></li>
+            <li class="stage-row is-placeholder"><span class="stage-num">04</span><span><span class="stage-name">Mask</span><div class="stage-detail">U-Net lifts the bird</div></span><span class="stage-ms">—</span></li>
+            <li class="stage-row is-placeholder"><span class="stage-num">05</span><span><span class="stage-name">Embed</span><div class="stage-detail">256-d unit vector</div></span><span class="stage-ms">—</span></li>
+            <li class="stage-row is-placeholder"><span class="stage-num">06</span><span><span class="stage-name">Species</span><div class="stage-detail">195 classes</div></span><span class="stage-ms">—</span></li>
+            <li class="stage-row is-placeholder"><span class="stage-num">07</span><span><span class="stage-name">Threshold</span><div class="stage-detail">pass or flag for review</div></span><span class="stage-ms">—</span></li>
+          </ol>
+          <div class="rail-foot">
+            <span>total</span>
+            <b id="tl-total">—</b>
+          </div>
+        </aside>
+      </div>
+
+      <div class="branchrow reveal" id="branchrow">
+        <article class="card branch" data-branch="a">
+          <header class="branch-head">
+            <span class="branch-tag">Branch A</span>
+            <h3>Species · crop only</h3>
+          </header>
+          <div class="branch-body">
+            <div class="branch-thumb"><img id="thumb-a" alt="" hidden><span class="thumb-empty">no run yet</span></div>
+            <div class="branch-read">
+              <p class="branch-name" id="name-a">—</p>
+              <p class="branch-score" id="cos-a">waiting for a run</p>
+              <div class="meter"><span id="bar-a"></span></div>
+            </div>
+          </div>
+          <p class="branch-note" id="note-a"></p>
+        </article>
+
+        <article class="card branch" data-branch="b">
+          <header class="branch-head">
+            <span class="branch-tag">Branch B</span>
+            <h3>Species · segmented</h3>
+          </header>
+          <div class="branch-body">
+            <div class="branch-thumb"><img id="thumb-b" alt="" hidden><span class="thumb-empty">no run yet</span></div>
+            <div class="branch-read">
+              <p class="branch-name" id="name-b">—</p>
+              <p class="branch-score" id="cos-b">waiting for a run</p>
+              <div class="meter"><span id="bar-b"></span></div>
+            </div>
+          </div>
+          <p class="branch-note" id="note-b"></p>
+        </article>
+
+        <article class="card branch branch-c" data-branch="c">
+          <header class="branch-head">
+            <span class="branch-tag">Branch C</span>
+            <h3>Detection · the crop</h3>
+          </header>
+          <div class="branch-body branch-body-c">
+            <div class="detect-stats">
+              <div><b id="det-count">—</b><span>boxes found</span></div>
+              <div><b id="det-conf">—</b><span>best confidence</span></div>
+              <div><b id="mask-kept">—</b><span>pixels kept</span></div>
+            </div>
+          </div>
+          <p class="branch-note" id="note-c">YOLOv8s proposes the box, U-Net masks what is inside it.</p>
+        </article>
+      </div>
+
+      <div class="verdict-bar reveal" id="verdict-bar">
+        <div class="verdict-left">
+          <span class="verdict" id="verdict">no run</span>
+          <span class="verdict-delta" id="delta">Δ similarity —</span>
+        </div>
+        <p class="verdict-note" id="verdict-note">Run an image to see whether the two branches agree.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ RESULTS ============================ -->
+  <section class="section section-alt" id="results" aria-labelledby="results-title">
+    <div class="wrap">
+      <header class="section-head reveal">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Results dashboard</p>
+        <h2 class="section-title" id="results-title">Every part, measured.</h2>
+        <p class="section-lede">
+          Recorded validation numbers from the notebooks: the parent classifier, the segmenter, the
+          detector, the two few-shot runs, the cat and dog comparison, and the deployed classifier
+          that ties them together.
+        </p>
+      </header>
+
+      <div class="dash">
+
+        <article class="card panel panel-wide reveal" data-panel="closed">
+          <header class="panel-head">
+            <div>
+              <span class="panel-tag">Deployed · closed set</span>
+              <h3>The jump that matters</h3>
+            </div>
+            <span class="panel-badge">195 species</span>
+          </header>
+          <div class="closed-grid">
+            <div class="closed-figure">
+              <p class="big-delta">+<span data-count="20.27" data-dec="2">20.27</span><small>pts</small></p>
+              <p class="closed-caption">top-1 accuracy gained by fine-tuning the backbone instead of
+                classifying on frozen features.</p>
+            </div>
+            <div class="closed-chart" id="chart-closed"></div>
+          </div>
+          <div class="closed-foot">
+            <div><span class="k">Frozen prototypes</span><b>67.15%</b><em>macro F1 0.6701</em></div>
+            <div><span class="k">Fine-tuned backbone</span><b class="accent-text">87.42%</b><em>macro F1 0.8744</em></div>
+            <div><span class="k">Validation set</span><b>2,289</b><em>images, 195 classes</em></div>
+          </div>
+        </article>
+
+        <article class="card panel reveal" data-panel="a">
+          <header class="panel-head">
+            <div>
+              <span class="panel-tag">Part A · parent</span>
+              <h3>Parent classifier</h3>
+            </div>
+            <span class="panel-model">EfficientNet-B0</span>
+          </header>
+          <div class="radial-wrap">
+            <div class="radial" id="chart-radial">
+              <div class="radial-centre"><b><span data-count="99.86" data-dec="2">99.86</span>%</b><span>validation accuracy</span></div>
+            </div>
+          </div>
+          <p class="panel-note">Bird, cat or dog, decided first so each photo takes the right branch.</p>
+        </article>
+
+        <article class="card panel reveal" data-panel="b">
+          <header class="panel-head">
+            <div>
+              <span class="panel-tag">Part B · segmentation</span>
+              <h3>U-Net segmenter</h3>
+            </div>
+            <span class="panel-model">ResNet34</span>
+          </header>
+          <div class="meters">
+            <div class="meter-row">
+              <div class="meter-top"><span>mIoU</span><b><span data-count="0.8994" data-dec="4">0.8994</span></b></div>
+              <div class="meter meter-lg"><span data-fill="89.94"></span></div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-top"><span>Pixel accuracy</span><b><span data-count="0.97" data-dec="2">0.97</span></b></div>
+              <div class="meter meter-lg"><span data-fill="97"></span></div>
+            </div>
+          </div>
+          <p class="panel-note">The mask is what branch B sees: the bird alone, on black.</p>
+        </article>
+
+        <article class="card panel reveal" data-panel="c">
+          <header class="panel-head">
+            <div>
+              <span class="panel-tag">Part C · detection</span>
+              <h3>YOLOv8s detector</h3>
+            </div>
+            <span class="panel-model">640 px</span>
+          </header>
+          <div class="meters">
+            <div class="meter-row">
+              <div class="meter-top"><span>mAP@50</span><b><span data-count="0.989" data-dec="3">0.989</span></b></div>
+              <div class="meter meter-lg"><span data-fill="98.9"></span></div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-top"><span>mAP@50-95</span><b><span data-count="0.915" data-dec="3">0.915</span></b></div>
+              <div class="meter meter-lg"><span data-fill="91.5"></span></div>
+            </div>
+          </div>
+          <p class="panel-note">The box it returns is the crop branch A classifies.</p>
+        </article>
+
+        <article class="card panel panel-wide reveal" data-panel="d">
+          <header class="panel-head">
+            <div>
+              <span class="panel-tag">Part D1 vs D2 · episodic</span>
+              <h3>Few-shot, two ways</h3>
+            </div>
+            <div class="legend" aria-hidden="true">
+              <span><i class="sw sw-a"></i>D1 · crop</span>
+              <span><i class="sw sw-b"></i>D2 · segmented</span>
+            </div>
+          </header>
+          <div class="grouped" id="chart-grouped"></div>
+          <p class="panel-note">
+            D1 embeds detector crops, D2 embeds segmented images. Both are trained on base species and
+            tested on base validation plus 50 held-out novel species.
+          </p>
+        </article>
+
+        <article class="card panel reveal" data-panel="e">
+          <header class="panel-head">
+            <div>
+              <span class="panel-tag">Part E · cat and dog</span>
+              <h3>Original vs segmented input</h3>
+            </div>
+            <span class="panel-badge">30 breeds</span>
+          </header>
+          <div class="e-grid">
+            <div class="e-block">
+              <span class="e-label">f · original images</span>
+              <div class="e-figs">
+                <div><b><span data-count="94.33" data-dec="2">94.33</span>%</b><span>accuracy</span></div>
+                <div><b><span data-count="0.943" data-dec="3">0.943</span></b><span>macro F1</span></div>
+              </div>
+              <div class="meter"><span data-fill="94.33"></span></div>
+            </div>
+            <div class="e-block">
+              <span class="e-label">g · segmented images</span>
+              <div class="e-figs">
+                <div><b><span data-count="94.33" data-dec="2">94.33</span>%</b><span>accuracy</span></div>
+                <div><b><span data-count="0.9428" data-dec="4">0.9428</span></b><span>macro F1</span></div>
+              </div>
+              <div class="meter"><span data-fill="94.33"></span></div>
+            </div>
+          </div>
+          <p class="panel-note">Masking the background before classification costs almost nothing here,
+            which is the point: the segmenter is not throwing away the animal.</p>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ GALLERY ============================ -->
+  <section class="section" id="gallery" aria-labelledby="gallery-title">
+    <div class="wrap">
+      <header class="section-head reveal">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Gallery</p>
+        <h2 class="section-title" id="gallery-title">Recorded runs, newest first.</h2>
+        <p class="section-lede">
+          Every run writes a folder with its result and seven stage frames. This is that folder,
+          read back from disk.
+        </p>
+      </header>
+      <div class="gallery" id="gallery-grid" aria-live="polite"></div>
+      <div class="empty-gallery" id="gallery-empty" hidden>
+        <svg viewBox="0 0 64 64" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="7" y="13" width="50" height="38" rx="4"/>
+          <path d="M7 41l12-11 9 8 8-7 21 17"/>
+          <circle cx="24" cy="25" r="4"/>
+        </svg>
+        <p class="empty-title">No runs recorded yet</p>
+        <p class="empty-sub">Run an image in the demo and it lands here with its seven frames.</p>
+        <a class="btn btn-ghost btn-sm" href="#demo">Go to the demo</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ ARCHITECTURE ============================ -->
+  <section class="section section-alt" id="architecture" aria-labelledby="arch-title">
+    <div class="wrap">
+      <header class="section-head reveal">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Architecture</p>
+        <h2 class="section-title" id="arch-title">How the three branches connect.</h2>
+        <p class="section-lede">
+          One upload, one pass. The parent classifier routes the photo, the detector sets the crop,
+          the segmenter strips the background, and two independent species scores are compared.
+        </p>
+      </header>
+
+      <div class="card diagram-card reveal">
+        <svg class="diagram diagram-wide" viewBox="0 0 1120 520" role="img" aria-label="Flow diagram: the input photo goes to the parent classifier, which routes to a YOLO detector that crops the bird for branch A, and to a U-Net segmenter that masks the bird for branch B; both species scores meet at an agreement and threshold step that produces the final species and verdict.">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 10 5 0 10z" fill="var(--ink-3)"/>
+            </marker>
+            <marker id="ar-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 10 5 0 10z" fill="var(--branch-a)"/>
+            </marker>
+            <marker id="ar-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 10 5 0 10z" fill="var(--branch-b)"/>
+            </marker>
+            <marker id="ar-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 10 5 0 10z" fill="var(--branch-c)"/>
+            </marker>
+          </defs>
+
+          <g class="d-node" data-tone="ink">
+            <rect x="24" y="38" width="152" height="90" rx="12"/>
+            <text x="100" y="74" text-anchor="middle" class="d-title">Input photo</text>
+            <text x="100" y="96" text-anchor="middle" class="d-sub">one RGB frame</text>
+            <text x="100" y="114" text-anchor="middle" class="d-sub dim">EXIF stripped</text>
+          </g>
+
+          <g class="d-node" data-tone="ink">
+            <rect x="228" y="38" width="204" height="90" rx="12"/>
+            <text x="330" y="70" text-anchor="middle" class="d-kicker">PARENT</text>
+            <text x="330" y="92" text-anchor="middle" class="d-title">EfficientNet-B0</text>
+            <text x="330" y="112" text-anchor="middle" class="d-sub">bird · cat · dog · 99.86%</text>
+          </g>
+
+          <g class="d-node" data-tone="ghost">
+            <rect x="484" y="38" width="180" height="90" rx="12"/>
+            <text x="574" y="72" text-anchor="middle" class="d-title">Routes the photo</text>
+            <text x="574" y="94" text-anchor="middle" class="d-sub">bird → three branches</text>
+            <text x="574" y="112" text-anchor="middle" class="d-sub dim">cat, dog → one classifier</text>
+          </g>
+
+          <path class="d-arrow" d="M176 83h44" marker-end="url(#ar)"/>
+          <path class="d-arrow" d="M432 83h44" marker-end="url(#ar)"/>
+          <path class="d-spine" d="M574 128v30H200v227"/>
+          <path class="d-arrow" d="M200 235h24" marker-end="url(#ar)"/>
+          <path class="d-arrow" d="M200 385h24" marker-end="url(#ar)"/>
+
+          <g class="d-node" data-tone="c">
+            <rect x="228" y="190" width="204" height="90" rx="12"/>
+            <text x="330" y="222" text-anchor="middle" class="d-kicker">BRANCH C</text>
+            <text x="330" y="244" text-anchor="middle" class="d-title">YOLOv8s detector</text>
+            <text x="330" y="264" text-anchor="middle" class="d-sub">mAP@50 0.989</text>
+          </g>
+          <g class="d-node" data-tone="plain">
+            <rect x="484" y="190" width="152" height="90" rx="12"/>
+            <text x="560" y="232" text-anchor="middle" class="d-title">Bird crop</text>
+            <text x="560" y="254" text-anchor="middle" class="d-sub">10% padding</text>
+          </g>
+          <g class="d-node" data-tone="a">
+            <rect x="688" y="190" width="204" height="90" rx="12"/>
+            <text x="790" y="222" text-anchor="middle" class="d-kicker">BRANCH A</text>
+            <text x="790" y="244" text-anchor="middle" class="d-title">Fine-tuned classifier</text>
+            <text x="790" y="264" text-anchor="middle" class="d-sub">195 classes · 87.42% top-1</text>
+          </g>
+
+          <g class="d-node" data-tone="b">
+            <rect x="228" y="340" width="204" height="90" rx="12"/>
+            <text x="330" y="372" text-anchor="middle" class="d-kicker">BRANCH B</text>
+            <text x="330" y="394" text-anchor="middle" class="d-title">U-Net segmenter</text>
+            <text x="330" y="414" text-anchor="middle" class="d-sub">mIoU 0.8994 · pixel acc 0.97</text>
+          </g>
+          <g class="d-node" data-tone="plain">
+            <rect x="484" y="340" width="152" height="90" rx="12"/>
+            <text x="560" y="382" text-anchor="middle" class="d-title">Bird on black</text>
+            <text x="560" y="404" text-anchor="middle" class="d-sub">alpha matte</text>
+          </g>
+          <g class="d-node" data-tone="b">
+            <rect x="688" y="340" width="204" height="90" rx="12"/>
+            <text x="790" y="372" text-anchor="middle" class="d-kicker">BRANCH B</text>
+            <text x="790" y="394" text-anchor="middle" class="d-title">Embedder + prototypes</text>
+            <text x="790" y="414" text-anchor="middle" class="d-sub">cosine similarity per class</text>
+          </g>
+
+          <path class="d-arrow" d="M432 235h44" marker-end="url(#ar-c)"/>
+          <path class="d-arrow" d="M636 235h44" marker-end="url(#ar-a)"/>
+          <path class="d-arrow" d="M432 385h44" marker-end="url(#ar-b)"/>
+          <path class="d-arrow" d="M636 385h44" marker-end="url(#ar-b)"/>
+
+          <path class="d-arrow a" d="M892 235h26v56h18" marker-end="url(#ar)"/>
+          <path class="d-arrow b" d="M892 385h26v-56h18" marker-end="url(#ar)"/>
+
+          <g class="d-node" data-tone="out">
+            <rect x="940" y="250" width="160" height="124" rx="12"/>
+            <text x="1020" y="282" text-anchor="middle" class="d-kicker">VERDICT</text>
+            <text x="1020" y="306" text-anchor="middle" class="d-title">Species</text>
+            <text x="1020" y="328" text-anchor="middle" class="d-sub">agree · Δ similarity</text>
+            <text x="1020" y="348" text-anchor="middle" class="d-sub">threshold per branch</text>
+          </g>
+
+          <text x="24" y="490" class="d-foot">every stage cached to runs/run-NNNN/ · seven PNGs and result.json</text>
+        </svg>
+
+        <svg class="diagram diagram-narrow" viewBox="0 0 440 900" role="img" aria-label="Flow diagram, stacked: input photo, parent classifier, YOLO detector, bird crop, branch A classifier, U-Net segmenter, bird on black, branch B prototypes, then agreement and threshold producing the species and verdict.">
+          <defs>
+            <marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 10 5 0 10z" fill="var(--ink-3)"/>
+            </marker>
+          </defs>
+          <g class="d-node" data-tone="ink"><rect x="16" y="16" width="408" height="74" rx="12"/>
+            <text x="220" y="46" text-anchor="middle" class="d-title">Input photo</text>
+            <text x="220" y="68" text-anchor="middle" class="d-sub">one RGB frame · EXIF stripped</text></g>
+          <path class="d-arrow" d="M220 90v18" marker-end="url(#arn)"/>
+          <g class="d-node" data-tone="ink"><rect x="16" y="110" width="408" height="74" rx="12"/>
+            <text x="220" y="136" text-anchor="middle" class="d-kicker">PARENT</text>
+            <text x="220" y="158" text-anchor="middle" class="d-title">EfficientNet-B0 · 99.86%</text>
+            <text x="220" y="176" text-anchor="middle" class="d-sub">bird · cat · dog</text></g>
+          <path class="d-arrow" d="M220 184v18" marker-end="url(#arn)"/>
+          <g class="d-node" data-tone="c"><rect x="16" y="204" width="408" height="74" rx="12"/>
+            <text x="220" y="230" text-anchor="middle" class="d-kicker">BRANCH C</text>
+            <text x="220" y="252" text-anchor="middle" class="d-title">YOLOv8s detector</text>
+            <text x="220" y="270" text-anchor="middle" class="d-sub">mAP@50 0.989 · mAP@50-95 0.915</text></g>
+          <path class="d-arrow" d="M220 278v18" marker-end="url(#arn)"/>
+          <g class="d-node" data-tone="plain"><rect x="16" y="298" width="408" height="62" rx="12"/>
+            <text x="220" y="334" text-anchor="middle" class="d-title">Bird crop, 10% padding</text></g>
+          <path class="d-arrow" d="M220 360v18" marker-end="url(#arn)"/>
+          <g class="d-node" data-tone="a"><rect x="16" y="380" width="408" height="74" rx="12"/>
+            <text x="220" y="406" text-anchor="middle" class="d-kicker">BRANCH A</text>
+            <text x="220" y="428" text-anchor="middle" class="d-title">Fine-tuned classifier</text>
+            <text x="220" y="446" text-anchor="middle" class="d-sub">195 classes · 87.42% top-1</text></g>
+          <path class="d-arrow" d="M220 454v18" marker-end="url(#arn)"/>
+          <g class="d-node" data-tone="b"><rect x="16" y="474" width="408" height="74" rx="12"/>
+            <text x="220" y="500" text-anchor="middle" class="d-kicker">BRANCH B</text>
+            <text x="220" y="522" text-anchor="middle" class="d-title">U-Net segmenter</text>
+            <text x="220" y="540" text-anchor="middle" class="d-sub">mIoU 0.8994 · pixel acc 0.97</text></g>
+          <path class="d-arrow" d="M220 548v18" marker-end="url(#arn)"/>
+          <g class="d-node" data-tone="plain"><rect x="16" y="568" width="408" height="62" rx="12"/>
+            <text x="220" y="604" text-anchor="middle" class="d-title">Bird on black</text></g>
+          <path class="d-arrow" d="M220 630v18" marker-end="url(#arn)"/>
+          <g class="d-node" data-tone="b"><rect x="16" y="650" width="408" height="74" rx="12"/>
+            <text x="220" y="676" text-anchor="middle" class="d-kicker">BRANCH B</text>
+            <text x="220" y="698" text-anchor="middle" class="d-title">Embedder + prototypes</text>
+            <text x="220" y="716" text-anchor="middle" class="d-sub">cosine similarity per class</text></g>
+          <path class="d-arrow" d="M220 724v18" marker-end="url(#arn)"/>
+          <g class="d-node" data-tone="out"><rect x="16" y="744" width="408" height="86" rx="12"/>
+            <text x="220" y="774" text-anchor="middle" class="d-kicker">VERDICT</text>
+            <text x="220" y="796" text-anchor="middle" class="d-title">Species, agreement, threshold</text>
+            <text x="220" y="816" text-anchor="middle" class="d-sub">pass, or flag for review</text></g>
+          <text x="16" y="866" class="d-foot">every stage cached to runs/run-NNNN/</text>
+        </svg>
+      </div>
+
+      <div class="arch-notes">
+        <article class="arch-note reveal">
+          <span class="branch-tag">A</span>
+          <h4>Species from the crop</h4>
+          <p>A fine-tuned ResNet-50 backbone plus a linear head over 195 classes. The detector's crop
+            goes in, a softmax over species comes out.</p>
+        </article>
+        <article class="arch-note reveal">
+          <span class="branch-tag">B</span>
+          <h4>Species from the cutout</h4>
+          <p>The same photo, segmented first. A 256-d embedding is compared by cosine against one
+            prototype per class, so the answer never depends on the background.</p>
+        </article>
+        <article class="arch-note reveal">
+          <span class="branch-tag">C</span>
+          <h4>The crop itself</h4>
+          <p>YOLOv8s at 640 px finds the bird and sets the box both branches use. Detection quality is
+            what branch A inherits.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="20" height="20" fill="none">
+          <circle cx="16" cy="16" r="7.4" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M16 3.4v6.2M16 22.4v6.2M3.4 16h6.2M22.4 16h6.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <div>
+        <p class="foot-title">Feathersight</p>
+        <p class="foot-sub">Computer Vision coursework · Faculty of Computer and Information Sciences,
+          Ain Shams University · 2026</p>
+      </div>
+    </div>
+    <div class="foot-meta">
+      <p>Runs locally. No CDN, no remote fonts, no analytics.</p>
+      <p class="dim">EfficientNet-B0 · U-Net ResNet34 · YOLOv8s</p>
+    </div>
+  </div>
+</footer>
+
+<input type="file" id="file" accept="image/*" hidden>
+<script src="/static/app.js"></script>
+</body>
+</html>

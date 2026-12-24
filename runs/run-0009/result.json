@@ -1,0 +1,142 @@
+{
+ "run_id": "0009",
+ "kind": "bird",
+ "parent": {
+  "label": "bird",
+  "confidence": 0.7534
+ },
+ "detect": {
+  "count": 1,
+  "best_confidence": 0.924
+ },
+ "mask": {
+  "pixels_kept": 4.51
+ },
+ "threshold_source": {
+  "a": "default",
+  "b": "default"
+ },
+ "branch_a": {
+  "title": "Branch A \u00b7 crop only",
+  "name": "Anna_Hummingbird",
+  "cosine": 0.8948,
+  "score_kind": "softmax",
+  "scorer": "finetuned",
+  "threshold": 0.55,
+  "passed": true,
+  "runner_up": "Ruby_throated_Hummingbird",
+  "runner_up_cosine": 0.0065,
+  "image": "/runs/run-0009/05-embed-crop.png",
+  "note": "finetuned \u00b7 runner-up Ruby_throated_Hummingbird at 0.006"
+ },
+ "branch_b": {
+  "title": "Branch B \u00b7 segmented",
+  "name": "Cliff_Swallow",
+  "cosine": 0.8207,
+  "threshold": 0.55,
+  "passed": true,
+  "runner_up": "Barn_Swallow",
+  "runner_up_cosine": 0.7173,
+  "image": "/runs/run-0009/04-mask.png",
+  "note": "runner-up Barn_Swallow at 0.717"
+ },
+ "verdict": {
+  "label": "disagree",
+  "delta": 0.0742,
+  "note": "The two branches named different species. Flag for review."
+ },
+ "total_ms": 379,
+ "stages": [
+  {
+   "key": "input",
+   "name": "Input",
+   "detail": "500\u00d7325 \u00b7 RGB",
+   "ms": 27,
+   "image": "/runs/run-0009/01-input.png",
+   "caption": "input",
+   "sub": "original upload \u00b7 decoded once, EXIF stripped",
+   "metrics": [
+    "Pillow decode",
+    "sRGB \u00b7 8-bit"
+   ]
+  },
+  {
+   "key": "parent",
+   "name": "Parent class",
+   "detail": "EfficientNet-B0 \u00b7 bird 0.753",
+   "ms": 54,
+   "image": "/runs/run-0009/02-parent.png",
+   "caption": "bird",
+   "sub": "parent classifier \u00b7 confidence 0.753",
+   "metrics": [
+    "EfficientNet-B0 \u00b7 224 px",
+    "54 ms"
+   ]
+  },
+  {
+   "key": "detect",
+   "name": "Detect",
+   "detail": "YOLOv8s \u00b7 1 box(es) \u00b7 best 0.92",
+   "ms": 102,
+   "image": "/runs/run-0009/03-detect.png",
+   "caption": "1 box(es)",
+   "sub": "best confidence 0.92 \u00b7 10% padding around the top box",
+   "metrics": [
+    "YOLOv8s \u00b7 imgsz 640",
+    "102 ms"
+   ]
+  },
+  {
+   "key": "mask",
+   "name": "Mask",
+   "detail": "U-Net \u00b7 4.5% pixels kept",
+   "ms": 64,
+   "image": "/runs/run-0009/04-mask.png",
+   "caption": "bird on #000",
+   "sub": "alpha matte applied to the crop \u00b7 4.5% of pixels kept",
+   "metrics": [
+    "U-Net \u00b7 resnet34 \u00b7 512 px",
+    "mIoU 0.899 \u00b7 animal mask 0.878"
+   ]
+  },
+  {
+   "key": "embed",
+   "name": "Embed",
+   "detail": "ResNet-50 + head \u00b7 256-d, L2 normalised",
+   "ms": 78,
+   "image": "/runs/run-0009/05-embed-crop.png",
+   "caption": "256-d embedding",
+   "sub": "detector crop in, unit-length vector out \u00b7 same head for both branches",
+   "metrics": [
+    "ResNet-50 \u00b7 branch A input",
+    "78 ms"
+   ]
+  },
+  {
+   "key": "knn",
+   "name": "Fine-tuned classifier",
+   "detail": "195 classes \u00b7 fine-tuned \u00b7 Anna_Hummingbird 0.895",
+   "ms": 43,
+   "image": "/runs/run-0009/06-knn.png",
+   "caption": "Anna_Hummingbird",
+   "sub": "backbone + linear classifier \u00b7 softmax 0.895",
+   "metrics": [
+    "runner-up Ruby_throated_Hummingbird",
+    "0.006"
+   ]
+  },
+  {
+   "key": "threshold",
+   "name": "Threshold",
+   "detail": "0.55 \u00b7 pass",
+   "ms": 7,
+   "image": "/runs/run-0009/07-threshold.png",
+   "caption": "above threshold",
+   "sub": "confidence 0.895 vs threshold 0.55 \u00b7 source default + finetuned",
+   "metrics": [
+    "threshold from default + finetuned",
+    "7 ms"
+   ]
+  }
+ ]
+}

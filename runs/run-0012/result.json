@@ -1,0 +1,142 @@
+{
+ "run_id": "0012",
+ "kind": "bird",
+ "parent": {
+  "label": "bird",
+  "confidence": 0.7676
+ },
+ "detect": {
+  "count": 1,
+  "best_confidence": 0.9443
+ },
+ "mask": {
+  "pixels_kept": 11.55
+ },
+ "threshold_source": {
+  "a": "default",
+  "b": "default"
+ },
+ "branch_a": {
+  "title": "Branch A \u00b7 crop only",
+  "name": "Bewick_Wren",
+  "cosine": 0.8852,
+  "score_kind": "softmax",
+  "scorer": "finetuned",
+  "threshold": 0.55,
+  "passed": true,
+  "runner_up": "Marsh_Wren",
+  "runner_up_cosine": 0.0086,
+  "image": "/runs/run-0012/05-embed-crop.png",
+  "note": "finetuned \u00b7 runner-up Marsh_Wren at 0.009"
+ },
+ "branch_b": {
+  "title": "Branch B \u00b7 segmented",
+  "name": "Bewick_Wren",
+  "cosine": 0.8731,
+  "threshold": 0.55,
+  "passed": true,
+  "runner_up": "Marsh_Wren",
+  "runner_up_cosine": 0.843,
+  "image": "/runs/run-0012/04-mask.png",
+  "note": "runner-up Marsh_Wren at 0.843"
+ },
+ "verdict": {
+  "label": "agree",
+  "delta": 0.0121,
+  "note": "Both branches agree above threshold."
+ },
+ "total_ms": 377,
+ "stages": [
+  {
+   "key": "input",
+   "name": "Input",
+   "detail": "500\u00d7334 \u00b7 RGB",
+   "ms": 17,
+   "image": "/runs/run-0012/01-input.png",
+   "caption": "input",
+   "sub": "original upload \u00b7 decoded once, EXIF stripped",
+   "metrics": [
+    "Pillow decode",
+    "sRGB \u00b7 8-bit"
+   ]
+  },
+  {
+   "key": "parent",
+   "name": "Parent class",
+   "detail": "EfficientNet-B0 \u00b7 bird 0.768",
+   "ms": 46,
+   "image": "/runs/run-0012/02-parent.png",
+   "caption": "bird",
+   "sub": "parent classifier \u00b7 confidence 0.768",
+   "metrics": [
+    "EfficientNet-B0 \u00b7 224 px",
+    "46 ms"
+   ]
+  },
+  {
+   "key": "detect",
+   "name": "Detect",
+   "detail": "YOLOv8s \u00b7 1 box(es) \u00b7 best 0.94",
+   "ms": 102,
+   "image": "/runs/run-0012/03-detect.png",
+   "caption": "1 box(es)",
+   "sub": "best confidence 0.94 \u00b7 10% padding around the top box",
+   "metrics": [
+    "YOLOv8s \u00b7 imgsz 640",
+    "102 ms"
+   ]
+  },
+  {
+   "key": "mask",
+   "name": "Mask",
+   "detail": "U-Net \u00b7 11.6% pixels kept",
+   "ms": 70,
+   "image": "/runs/run-0012/04-mask.png",
+   "caption": "bird on #000",
+   "sub": "alpha matte applied to the crop \u00b7 11.6% of pixels kept",
+   "metrics": [
+    "U-Net \u00b7 resnet34 \u00b7 512 px",
+    "mIoU 0.899 \u00b7 animal mask 0.878"
+   ]
+  },
+  {
+   "key": "embed",
+   "name": "Embed",
+   "detail": "ResNet-50 + head \u00b7 256-d, L2 normalised",
+   "ms": 85,
+   "image": "/runs/run-0012/05-embed-crop.png",
+   "caption": "256-d embedding",
+   "sub": "detector crop in, unit-length vector out \u00b7 same head for both branches",
+   "metrics": [
+    "ResNet-50 \u00b7 branch A input",
+    "85 ms"
+   ]
+  },
+  {
+   "key": "knn",
+   "name": "Fine-tuned classifier",
+   "detail": "195 classes \u00b7 fine-tuned \u00b7 Bewick_Wren 0.885",
+   "ms": 47,
+   "image": "/runs/run-0012/06-knn.png",
+   "caption": "Bewick_Wren",
+   "sub": "backbone + linear classifier \u00b7 softmax 0.885",
+   "metrics": [
+    "runner-up Marsh_Wren",
+    "0.009"
+   ]
+  },
+  {
+   "key": "threshold",
+   "name": "Threshold",
+   "detail": "0.55 \u00b7 pass",
+   "ms": 6,
+   "image": "/runs/run-0012/07-threshold.png",
+   "caption": "above threshold",
+   "sub": "confidence 0.885 vs threshold 0.55 \u00b7 source default + finetuned",
+   "metrics": [
+    "threshold from default + finetuned",
+    "6 ms"
+   ]
+  }
+ ]
+}

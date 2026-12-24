@@ -1,0 +1,127 @@
+{
+ "run_id": "0005",
+ "kind": "cat",
+ "parent": {
+  "label": "cat",
+  "confidence": 0.9861
+ },
+ "detect": {
+  "count": 0,
+  "best_confidence": 0.0
+ },
+ "mask": {
+  "pixels_kept": 40.41
+ },
+ "threshold_source": {
+  "a": "default",
+  "b": "default"
+ },
+ "branch_a": {
+  "title": "Branch A \u00b7 cat breed",
+  "name": "Egyptian_Mau",
+  "cosine": 0.9857,
+  "threshold": null,
+  "passed": true,
+  "runner_up": "",
+  "runner_up_cosine": null,
+  "image": "/runs/run-0005/05-breed.png",
+  "note": "restricted to cat/ classes"
+ },
+ "branch_b": {
+  "title": "Branch B \u00b7 segmented",
+  "name": "not applicable",
+  "cosine": 0.0,
+  "threshold": null,
+  "passed": false,
+  "runner_up": "",
+  "runner_up_cosine": null,
+  "image": "/runs/run-0005/04-mask.png",
+  "note": "few-shot branches cover birds only"
+ },
+ "verdict": {
+  "label": "n/a",
+  "delta": 0.0,
+  "note": "cat and dog go through one classifier, so there is no cross-branch check."
+ },
+ "total_ms": 109,
+ "stages": [
+  {
+   "key": "input",
+   "name": "Input",
+   "detail": "250\u00d7175 \u00b7 RGB",
+   "ms": 4,
+   "image": "/runs/run-0005/01-input.png",
+   "caption": "input",
+   "sub": "original upload \u00b7 decoded once, EXIF stripped",
+   "metrics": [
+    "Pillow decode",
+    "sRGB \u00b7 8-bit"
+   ]
+  },
+  {
+   "key": "parent",
+   "name": "Parent class",
+   "detail": "EfficientNet-B0 \u00b7 cat 0.986",
+   "ms": 27,
+   "image": "/runs/run-0005/02-parent.png",
+   "caption": "cat",
+   "sub": "parent classifier \u00b7 confidence 0.986",
+   "metrics": [
+    "EfficientNet-B0 \u00b7 224 px",
+    "27 ms"
+   ]
+  },
+  {
+   "key": "mask",
+   "name": "Mask",
+   "detail": "U-Net \u00b7 40.4% pixels kept",
+   "ms": 58,
+   "image": "/runs/run-0005/04-mask.png",
+   "caption": "cat on #000",
+   "sub": "alpha matte applied to the crop \u00b7 40.4% of pixels kept",
+   "metrics": [
+    "U-Net \u00b7 resnet34 \u00b7 512 px",
+    "mIoU 0.899 \u00b7 animal mask 0.878"
+   ]
+  },
+  {
+   "key": "embed",
+   "name": "Embed",
+   "detail": "EfficientNet-B0 \u00b7 30 breeds",
+   "ms": 18,
+   "image": "/runs/run-0005/05-breed.png",
+   "caption": "Egyptian_Mau",
+   "sub": "segmented cat in \u00b7 breed confidence 0.986",
+   "metrics": [
+    "EfficientNet-B0 \u00b7 224 px",
+    "18 ms"
+   ]
+  },
+  {
+   "key": "knn",
+   "name": "Prototypical kNN",
+   "detail": "not used for cat and dog",
+   "ms": 0,
+   "image": "/runs/run-0005/05-breed.png",
+   "caption": "Egyptian_Mau",
+   "sub": "few-shot prototypes cover birds only",
+   "metrics": [
+    "skipped",
+    "0 ms"
+   ]
+  },
+  {
+   "key": "threshold",
+   "name": "Threshold",
+   "detail": "softmax \u00b7 argmax only",
+   "ms": 0,
+   "image": "/runs/run-0005/05-breed.png",
+   "caption": "Egyptian_Mau",
+   "sub": "single classifier path \u00b7 confidence 0.986",
+   "metrics": [
+    "no cosine threshold",
+    "0 ms"
+   ]
+  }
+ ]
+}
